@@ -1,11 +1,16 @@
-import {readDataFromDB} from "../utils/db.js";
+import { readDataFromDB } from "../utils/db.js";
+import { productRequestsCounter } from "./metrics.js";
 
 export const productsHandler = async (req, res) => {
-    const data = await readDataFromDB('products.json')
+  const data = await readDataFromDB("products.json");
 
-    const { productId } = req.query;
+  const { productId } = req.query;
 
-    const product = data.find(order => order.id === productId);
+  if (productId) {
+    productRequestsCounter.inc({ productId });
+  }
 
-    return res.send(product);
-}
+  const product = data.find((order) => order.id === productId);
+
+  return res.send(product);
+};
