@@ -1,27 +1,67 @@
+import Fastify from "fastify";
+import { randomUUID } from "crypto";
 import { metricsHandler, metricsHook } from "./routes/metrics.js";
 import { usersHandler } from "./routes/users.js";
 import { createOrderHandler, deleteOrderHandler } from "./routes/orders.js";
 import { productsHandler } from "./routes/products.js";
-import Fastify from "fastify";
 
-const fastify = new Fastify({
+const fastify = Fastify({
   logger: {
-    transport: {
-      target: "pino-pretty",
-      options: {
-        colorize: true,
-        translateTime: "SYS:standard",
-      },
-    },
+    level: "info",
+    transport:
+      process.env.NODE_ENV !== "production"
+        ? {
+            target: "pino-pretty",
+            options: { colorize: true, translateTime: "SYS:standard" },
+          }
+        : undefined,
+    genReqId: (req) => req.headers["x-request-id"] || randomUUID(),
   },
 });
 
-fastify.addHook("onResponse", metricsHook);
+fastify.addHook("onRequest", async (req, rep) => {});
+
+fastify.addHook("onResponse", async (req, rep) => {
+  metricsHook(req, rep);
+});
+
+fastify.setErrorHandler((error, req, rep) => {
+  const status = error.statusCode || 500;
+
+  const errLog = {
+    type: error.name || "Error",
+    message: error.message,
+    statusCode: status,
+    app_name: "nodejs-monitoring",
+    instance: req.hostname,
+    request_id: req.id,
+    method: req.method,
+    url: req.url,
+  };
+
+  if (status >= 500) {
+    req.log.error(errLog, "Internal server error occurred");
+  } else {
+    req.log.warn(errLog, "Request failed");
+  }
+
+  rep.status(status).send({
+    error: errLog.type,
+    message: errLog.message,
+    statusCode: status,
+  });
+});
 
 fastify.get("/api/users", usersHandler);
 
-fastify.post("/api/orders", createOrderHandler);
-fastify.delete("/api/orders", deleteOrderHandler);
+fastify.post("/api/orders", async (req, rep) => {
+  const result = await createOrderHandler(req, rep);
+  return result;
+});
+
+fastify.delete("/api/orders", async (req, rep) => {
+  return deleteOrderHandler(req, rep);
+});
 
 fastify.get("/api/products", productsHandler);
 
@@ -32,7 +72,11 @@ fastify.listen(
     port: parseInt(process.env.PORT, 10) || 3000,
     host: process.env.HOST || "localhost",
   },
-  () => {
-    console.log(`Server is running on http://localhost:3000`);
+  (err, address) => {
+    if (err) {
+      fastify.log.error(err, "Server failed to start");
+      process.exit(1);
+    }
+    fastify.log.info(`Server is running on ${address}`);
   }
 );
