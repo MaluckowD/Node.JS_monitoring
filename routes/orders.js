@@ -17,7 +17,7 @@ export const createOrderHandler = async (req, reply) => {
 
   await writeDataToDB("orders.json", [...orders, body]);
 
-  req.log.info({ orderId: body.id }, "New order created");
+  req.log.info({ orderId: body.id, content: body }, "New order created");
 
   return reply.status(201).send({ success: true, order: body });
 };
@@ -29,9 +29,7 @@ export const deleteOrderHandler = async (req, reply) => {
   const exists = orders.some((order) => order.id === body.id);
 
   if (!exists) {
-    const err = new Error(`Order with id ${body.id} not found`);
-    err.statusCode = 404;
-    throw err;
+    throw ApiError.notFound(`Order with id ${body.id} not found`);
   }
 
   const filtered = orders.filter(({ id }) => id !== body.id);
@@ -40,6 +38,7 @@ export const deleteOrderHandler = async (req, reply) => {
   req.log.info({
     msg: "Order deleted",
     orderId: body.id,
+    content: body,
   });
 
   return reply.send({ success: true, deletedId: body.id });

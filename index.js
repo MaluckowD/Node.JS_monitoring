@@ -19,8 +19,6 @@ const fastify = Fastify({
   },
 });
 
-fastify.addHook("onRequest", async (req, rep) => {});
-
 fastify.addHook("onResponse", async (req, rep) => {
   metricsHook(req, rep);
 });
@@ -53,18 +51,9 @@ fastify.setErrorHandler((error, req, rep) => {
 });
 
 fastify.get("/api/users", usersHandler);
-
-fastify.post("/api/orders", async (req, rep) => {
-  const result = await createOrderHandler(req, rep);
-  return result;
-});
-
-fastify.delete("/api/orders", async (req, rep) => {
-  return deleteOrderHandler(req, rep);
-});
-
+fastify.post("/api/orders", createOrderHandler);
+fastify.delete("/api/orders", deleteOrderHandler);
 fastify.get("/api/products", productsHandler);
-
 fastify.get("/metrics", metricsHandler);
 
 fastify.listen(
