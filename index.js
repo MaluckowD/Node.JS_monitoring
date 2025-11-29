@@ -35,6 +35,11 @@ fastify.setErrorHandler((error, req, rep) => {
     request_id: req.id,
     method: req.method,
     url: req.url,
+    content: {
+      error: error.message,
+      ...(req.body && { body: req.body }),
+      ...(Object.keys(req.query).length > 0 && { query: req.query }),
+    },
   };
 
   if (status >= 500) {
